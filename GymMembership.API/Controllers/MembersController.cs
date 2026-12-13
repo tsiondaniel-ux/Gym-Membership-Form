@@ -41,9 +41,19 @@ namespace GymMembership.API.Controllers
         [HttpPost]
         [ProducesResponseType(typeof(MemberDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<ActionResult<MemberDto>> Create([FromBody] CreateMemberDto request)
         {
-            var created = await _memberService.CreateAsync(request);
+            MemberDto created;
+            try
+            {
+                created = await _memberService.CreateAsync(request);
+            }
+            catch (DuplicatePhoneException ex)
+            {
+                return Conflict(new { message = ex.Message });
+            }
+
             return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
 
@@ -51,9 +61,19 @@ namespace GymMembership.API.Controllers
         [ProducesResponseType(typeof(MemberDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<ActionResult<MemberDto>> Update(int id, [FromBody] UpdateMemberDto request)
         {
-            var updated = await _memberService.UpdateAsync(id, request);
+            MemberDto? updated;
+            try
+            {
+                updated = await _memberService.UpdateAsync(id, request);
+            }
+            catch (DuplicatePhoneException ex)
+            {
+                return Conflict(new { message = ex.Message });
+            }
+
             if (updated == null)
                 return NotFound(new { message = "Member not found." });
 

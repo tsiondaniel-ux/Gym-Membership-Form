@@ -16,6 +16,51 @@ namespace GymMembership.Data.Context
 
         public DbSet<Members> Members { get; set; } = null!;
 
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            ApplySaveConventions();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            ApplySaveConventions();
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        /// <summary>
+        /// Runs before every save: stamps CreatedAt/UpdatedAt (UTC) on <see cref="IAuditable"/>
+        /// entities and stores member phone numbers in normalized form.
+        /// </summary>
+        private void ApplySaveConventions()
+        {
+            DateTime now = DateTime.UtcNow;
+
+            // Entries() runs DetectChanges first, so edited entities are already marked Modified.
+            foreach (var entry in ChangeTracker.Entries())
+            {
+                if (entry.State is not (EntityState.Added or EntityState.Modified))
+                    continue;
+
+                if (entry.Entity is Members member)
+                    member.Phone = PhoneNumber.Normalize(member.Phone);
+
+                if (entry.Entity is IAuditable auditable)
+                {
+                    if (entry.State == EntityState.Added)
+                    {
+                        auditable.CreatedAt = now;
+                    }
+                    else
+                    {
+                        auditable.UpdatedAt = now;
+                        // CreatedAt is write-once: an update must never overwrite it.
+                        entry.Property(nameof(IAuditable.CreatedAt)).IsModified = false;
+                    }
+                }
+            }
+        }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -45,7 +90,9 @@ namespace GymMembership.Data.Context
                     .HasComputedColumnSql("'MEM-' + CAST([Id] + 100 AS nvarchar(16))", stored: true);
 
                 entity.HasIndex(m => m.MemberCode).IsUnique();
-                entity.HasIndex(m => m.Phone);
+
+                // Phone is stored normalized (see PhoneNumber.Normalize) and must be unique.
+                entity.HasIndex(m => m.Phone).IsUnique();
 
                 entity.Property(m => m.Gender).HasDefaultValue("Male");
                 entity.Property(m => m.Category).HasDefaultValue("Aerobics");

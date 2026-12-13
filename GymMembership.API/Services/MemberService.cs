@@ -1,4 +1,5 @@
 using GymMembership.API.DTOs.Members;
+using GymMembership.Data;
 using GymMembership.Data.Context;
 using GymMembership.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -21,9 +22,11 @@ namespace GymMembership.API.Services
             if (!string.IsNullOrWhiteSpace(search))
             {
                 string term = search.Trim();
+                // Phones are stored normalized, so match "0911 234" against "0911234567".
+                string phoneTerm = PhoneNumber.Normalize(term);
                 query = query.Where(m =>
                     m.FullName.Contains(term) ||
-                    m.Phone.Contains(term) ||
+                    (phoneTerm.Length > 0 && m.Phone.Contains(phoneTerm)) ||
                     m.MemberCode.Contains(term));
             }
 
@@ -63,18 +66,18 @@ namespace GymMembership.API.Services
         {
             string category = NormalizeCategory(request.Category);
             DateTime registrationDate = (request.RegistrationDate ?? DateTime.Today).Date;
+            string phone = await EnsurePhoneIsAvailableAsync(request.Phone, excludeMemberId: null);
 
             var member = new Members
             {
                 FullName = request.FullName.Trim(),
-                Phone = request.Phone.Trim(),
+                Phone = phone,
                 Gender = string.IsNullOrWhiteSpace(request.Gender) ? "Male" : request.Gender.Trim(),
                 Address = request.Address.Trim(),
                 Category = category,
                 MonthlyFee = GetFeeByCategory(category),
                 RegistrationDate = registrationDate,
-                ExpirationDate = registrationDate.AddMonths(1),
-                CreatedAt = DateTime.UtcNow
+                ExpirationDate = registrationDate.AddMonths(1)
             };
 
             _context.Members.Add(member);
@@ -91,14 +94,14 @@ namespace GymMembership.API.Services
                 return null;
 
             string category = NormalizeCategory(request.Category);
+            string phone = await EnsurePhoneIsAvailableAsync(request.Phone, excludeMemberId: id);
 
             member.FullName = request.FullName.Trim();
-            member.Phone = request.Phone.Trim();
+            member.Phone = phone;
             member.Gender = string.IsNullOrWhiteSpace(request.Gender) ? member.Gender : request.Gender.Trim();
             member.Address = request.Address.Trim();
             member.Category = category;
             member.MonthlyFee = GetFeeByCategory(category);
-            member.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
 
@@ -116,7 +119,6 @@ namespace GymMembership.API.Services
 
             member.RegistrationDate = today;
             member.ExpirationDate = baseDate.AddMonths(months);
-            member.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
 
@@ -149,6 +151,22 @@ namespace GymMembership.API.Services
             IsActive = member.IsActive,
             Status = member.Status
         };
+
+        /// <summary>
+        /// Normalizes the phone number and throws <see cref="DuplicatePhoneException"/> if another
+        /// member already has it. The unique index on Members.Phone is the final safeguard.
+        /// </summary>
+        private async Task<string> EnsurePhoneIsAvailableAsync(string phone, int? excludeMemberId)
+        {
+            string normalized = PhoneNumber.Normalize(phone);
+            bool taken = await _context.Members
+                .AnyAsync(m => m.Phone == normalized && (excludeMemberId == null || m.Id != excludeMemberId));
+
+            if (taken)
+                throw new DuplicatePhoneException(normalized);
+
+            return normalized;
+        }
 
         private static string NormalizeCategory(string category)
         {

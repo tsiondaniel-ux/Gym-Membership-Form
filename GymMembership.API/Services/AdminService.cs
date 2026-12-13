@@ -34,7 +34,6 @@ namespace GymMembership.API.Services
             if (result == PasswordVerificationResult.SuccessRehashNeeded)
             {
                 admin.PasswordHash = _passwordHasher.HashPassword(admin, request.Password);
-                admin.UpdatedAt = DateTime.UtcNow;
                 await _context.SaveChangesAsync();
             }
 
@@ -74,7 +73,6 @@ namespace GymMembership.API.Services
             admin.FullName = request.FullName.Trim();
             admin.Email = email;
             admin.Phone = request.Phone.Trim();
-            admin.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
 
@@ -92,7 +90,6 @@ namespace GymMembership.API.Services
                 return (false, "The current password you entered is incorrect.");
 
             admin.PasswordHash = _passwordHasher.HashPassword(admin, request.NewPassword);
-            admin.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
 

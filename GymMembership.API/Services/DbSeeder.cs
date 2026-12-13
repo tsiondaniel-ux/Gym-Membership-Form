@@ -25,8 +25,7 @@ namespace GymMembership.API.Services
                     Email = "admin@gym.com",
                     Phone = "+251 941 111 111",
                     Role = "Admin",
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    IsActive = true
                 };
 
                 defaultAdmin.PasswordHash = passwordHasher.HashPassword(defaultAdmin, "admin123");

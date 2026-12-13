@@ -6,7 +6,7 @@ namespace GymMembership.Data.Entities
     /// <summary>
     /// Represents a system administrator account stored in the Admins table.
     /// </summary>
-    public class Admins
+    public class Admins : IAuditable
     {
         [Key]
         public int Id { get; set; }
