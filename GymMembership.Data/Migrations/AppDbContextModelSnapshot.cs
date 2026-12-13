@@ -147,7 +147,8 @@ namespace GymMembership.Data.Migrations
                     b.HasIndex("MemberCode")
                         .IsUnique();
 
-                    b.HasIndex("Phone");
+                    b.HasIndex("Phone")
+                        .IsUnique();
 
                     b.ToTable("Members", (string)null);
                 });

@@ -7,7 +7,7 @@ namespace GymMembership.Data.Entities
     /// <summary>
     /// Represents a gym member record stored in the Members table.
     /// </summary>
-    public class Members
+    public class Members : IAuditable
     {
         [Key]
         public int Id { get; set; }
