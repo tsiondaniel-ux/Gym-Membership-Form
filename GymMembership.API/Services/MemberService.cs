@@ -2,6 +2,7 @@ using GymMembership.API.DTOs.Members;
 using GymMembership.Data;
 using GymMembership.Data.Context;
 using GymMembership.Data.Entities;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace GymMembership.API.Services
@@ -82,7 +83,7 @@ namespace GymMembership.API.Services
 
             _context.Members.Add(member);
             // MemberCode is a computed column; EF reads it back as part of this insert.
-            await _context.SaveChangesAsync();
+            await SaveMemberChangesAsync(phone);
 
             return ToDto(member);
         }
@@ -103,7 +104,7 @@ namespace GymMembership.API.Services
             member.Category = category;
             member.MonthlyFee = GetFeeByCategory(category);
 
-            await _context.SaveChangesAsync();
+            await SaveMemberChangesAsync(phone);
 
             return ToDto(member);
         }
@@ -167,6 +168,30 @@ namespace GymMembership.API.Services
 
             return normalized;
         }
+
+        /// <summary>
+        /// Saves changes, turning a unique-index violation on Members.Phone into
+        /// <see cref="DuplicatePhoneException"/>. This covers two requests that pass
+        /// <see cref="EnsurePhoneIsAvailableAsync"/> at the same time with the same phone.
+        /// </summary>
+        private async Task SaveMemberChangesAsync(string phone)
+        {
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (IsDuplicatePhoneViolation(ex))
+            {
+                throw new DuplicatePhoneException(phone);
+            }
+        }
+
+        // SQL Server: 2601 = duplicate key in a unique index, 2627 = unique constraint violation.
+        private static bool IsDuplicatePhoneViolation(DbUpdateException ex) =>
+            ex.InnerException is SqlException { Number: 2601 or 2627 } sqlEx
+            && sqlEx.Message.Contains(PhoneIndexName, StringComparison.OrdinalIgnoreCase);
+
+        private const string PhoneIndexName = "IX_Members_Phone";
 
         private static string NormalizeCategory(string category)
         {
