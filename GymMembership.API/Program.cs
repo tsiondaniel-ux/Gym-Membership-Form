@@ -24,6 +24,13 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+// Apply any pending EF Core migrations before seeding, so a fresh database gets its schema.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+}
+
 await DbSeeder.SeedAsync(app.Services);
 
 // Configure the HTTP request pipeline.

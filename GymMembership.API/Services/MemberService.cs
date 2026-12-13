@@ -78,9 +78,7 @@ namespace GymMembership.API.Services
             };
 
             _context.Members.Add(member);
-            await _context.SaveChangesAsync();
-
-            member.MemberCode = $"MEM-{100 + member.Id}";
+            // MemberCode is a computed column; EF reads it back as part of this insert.
             await _context.SaveChangesAsync();
 
             return ToDto(member);

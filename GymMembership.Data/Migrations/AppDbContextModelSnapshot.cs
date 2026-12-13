@@ -44,9 +44,7 @@ namespace GymMembership.Data.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(true);
+                        .HasColumnType("bit");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -124,8 +122,10 @@ namespace GymMembership.Data.Migrations
 
                     b.Property<string>("MemberCode")
                         .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasComputedColumnSql("'MEM-' + CAST([Id] + 100 AS nvarchar(16))", true);
 
                     b.Property<decimal>("MonthlyFee")
                         .HasPrecision(10, 2)
@@ -144,7 +144,8 @@ namespace GymMembership.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("MemberCode");
+                    b.HasIndex("MemberCode")
+                        .IsUnique();
 
                     b.HasIndex("Phone");
 
