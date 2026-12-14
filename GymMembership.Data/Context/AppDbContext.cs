@@ -69,8 +69,7 @@ namespace GymMembership.Data.Context
             {
                 entity.ToTable("Admins");
 
-                entity.HasIndex(a => a.Username).IsUnique();
-                entity.HasIndex(a => a.Email).IsUnique();
+                // Unique indexes on Username and Email are declared with [Index] on the entity.
 
                 entity.Property(a => a.Role).HasDefaultValue("Admin");
 

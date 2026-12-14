@@ -1,11 +1,14 @@
 using System;
 using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 
 namespace GymMembership.Data.Entities
 {
     /// <summary>
     /// Represents a system administrator account stored in the Admins table.
     /// </summary>
+    [Index(nameof(Username), IsUnique = true)]
+    [Index(nameof(Email), IsUnique = true)]
     public class Admins : IAuditable
     {
         [Key]
